@@ -76,15 +76,46 @@ export function useSupabaseAuth(options: { enabled?: boolean } = {}) {
 
     void client.auth
       .getSession()
-      .then(({ data, error: sessionError }) => {
+      .then(async ({ data, error: sessionError }) => {
         if (!active) return;
-        setSession(data.session);
-        if (sessionError) setError('保存済みのログイン状態を復元できませんでした。');
+        if (sessionError) {
+          setSession(null);
+          setError('保存済みのログイン状態を復元できませんでした。');
+          setIsLoading(false);
+          return;
+        }
+
+        const storedSession = data.session;
+        if (!storedSession) {
+          setSession(null);
+          setIsLoading(false);
+          return;
+        }
+
+        // Do not trust a persisted browser session by itself. Ask Supabase Auth
+        // to validate its access token before restoring the signed-in UI.
+        const { data: userData, error: userError } = await client.auth.getUser(
+          storedSession.access_token,
+        );
+        if (!active) return;
+
+        if (userError || !userData.user || userData.user.id !== storedSession.user.id) {
+          // Clear only this browser's stale local session. A global revocation
+          // performed elsewhere is not guaranteed to erase other origins'
+          // localStorage entries automatically.
+          await client.auth.signOut({ scope: 'local' });
+          if (!active) return;
+          setSession(null);
+          setError('ログイン状態が無効になりました。再度ログインしてください。');
+        } else {
+          setSession(storedSession);
+        }
         setIsLoading(false);
       })
       .catch(() => {
         if (!active) return;
-        setError('保存済みのログイン状態を復元できませんでした。');
+        setSession(null);
+        setError('保存済みのログイン状態を確認できませんでした。再度ログインしてください。');
         setIsLoading(false);
       });
 
