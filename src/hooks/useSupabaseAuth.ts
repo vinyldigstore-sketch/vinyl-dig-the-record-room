@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabaseClient, supabaseConfiguration } from '../lib/supabase';
+import { validateStoredSession } from '../lib/session-validation';
 
 export type AuthFailureDiagnostics = Readonly<{
   code: string | null;
@@ -92,23 +93,14 @@ export function useSupabaseAuth(options: { enabled?: boolean } = {}) {
           return;
         }
 
-        // Do not trust a persisted browser session by itself. Ask Supabase Auth
-        // to validate its access token before restoring the signed-in UI.
-        const { data: userData, error: userError } = await client.auth.getUser(
-          storedSession.access_token,
-        );
+        // Validate persisted credentials with Supabase before restoring the UI.
+        const isValid = await validateStoredSession(client, storedSession);
         if (!active) return;
-
-        if (userError || !userData.user || userData.user.id !== storedSession.user.id) {
-          // Clear only this browser's stale local session. A global revocation
-          // performed elsewhere is not guaranteed to erase other origins'
-          // localStorage entries automatically.
-          await client.auth.signOut({ scope: 'local' });
-          if (!active) return;
+        if (isValid) {
+          setSession(storedSession);
+        } else {
           setSession(null);
           setError('ログイン状態が無効になりました。再度ログインしてください。');
-        } else {
-          setSession(storedSession);
         }
         setIsLoading(false);
       })
