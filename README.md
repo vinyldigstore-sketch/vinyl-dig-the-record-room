@@ -17,11 +17,11 @@ In GitHub, open **Settings → Secrets and variables → Actions → Variables**
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Yes | Existing VINYL-DIG Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Yes | Existing project's active publishable key (preferred) |
-| `VITE_SPOTIFY_CLIENT_ID` | Optional | Spotify public client ID for PKCE login and Web Playback SDK |
+| `VITE_SPOTIFY_CLIENT_ID` | Required for Spotify login/playback SDK | Spotify public client ID |
 
 The workflow also accepts the existing `VITE_SUPABASE_ANON_KEY` and `VITE_SPOTIFY_CLIENT_ID` names as Actions secrets for compatibility. The Supabase URL and browser key are public client configuration: they will be embedded in the deployed JavaScript. The publishable/anon key is designed for browser use and must be protected by the existing Supabase RLS policies. **Never add a Supabase service-role key, Spotify client secret, access token, or refresh token to repository variables, secrets, or source files.**
 
-The Spotify client ID is optional for the build and initial deployment. Without it, Spotify PKCE login and the Web Playback SDK cannot initialize; Spotify's official embed may still be available where the app has a valid album link.
+The Spotify client ID is optional for the build itself, but required for Spotify PKCE login and the Web Playback SDK. Spotify's official embed may still be available where the app has a valid album link.
 
 ## Provider configuration required for production
 
