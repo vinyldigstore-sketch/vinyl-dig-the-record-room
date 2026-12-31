@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabaseClient, supabaseConfiguration } from '../lib/supabase';
+import { validateStoredSession } from '../lib/session-validation';
 
 export type AuthFailureDiagnostics = Readonly<{
   code: string | null;
@@ -76,15 +77,37 @@ export function useSupabaseAuth(options: { enabled?: boolean } = {}) {
 
     void client.auth
       .getSession()
-      .then(({ data, error: sessionError }) => {
+      .then(async ({ data, error: sessionError }) => {
         if (!active) return;
-        setSession(data.session);
-        if (sessionError) setError('保存済みのログイン状態を復元できませんでした。');
+        if (sessionError) {
+          setSession(null);
+          setError('保存済みのログイン状態を復元できませんでした。');
+          setIsLoading(false);
+          return;
+        }
+
+        const storedSession = data.session;
+        if (!storedSession) {
+          setSession(null);
+          setIsLoading(false);
+          return;
+        }
+
+        // Validate persisted credentials with Supabase before restoring the UI.
+        const isValid = await validateStoredSession(client, storedSession);
+        if (!active) return;
+        if (isValid) {
+          setSession(storedSession);
+        } else {
+          setSession(null);
+          setError('ログイン状態が無効になりました。再度ログインしてください。');
+        }
         setIsLoading(false);
       })
       .catch(() => {
         if (!active) return;
-        setError('保存済みのログイン状態を復元できませんでした。');
+        setSession(null);
+        setError('保存済みのログイン状態を確認できませんでした。再度ログインしてください。');
         setIsLoading(false);
       });
 
