@@ -7,28 +7,25 @@ THE RECORD ROOM is VINYL DIG's browser-based 3D listening room. Users browse the
 - Repository: `https://github.com/vinyldigstore-sketch/vinyl-dig-the-record-room`
 - Project site: `https://vinyldigstore-sketch.github.io/vinyl-dig-the-record-room/`
 - Vite base path: `/vinyl-dig-the-record-room/`
-- The Pages workflow builds the static app and copies the built entry page to `404.html` so direct app routes such as `/auth/handoff` and `/spotify/callback` can boot the SPA.
+- The Pages workflow validates pull requests, builds the static app, and copies the built entry page to `404.html` so direct app routes can boot the SPA.
 
-The workflow uses `pnpm install --frozen-lockfile`, type-checks, runs the auth handoff tests, and builds the static app. It deploys only when all required browser configuration is present. With configuration missing, validation and build still complete, while Pages artifact upload and deployment are skipped.
+## Configure the public browser settings
 
-## GitHub Actions secrets
+In GitHub, open **Settings → Secrets and variables → Actions → Variables** and add:
 
-Add these repository **Actions secrets** before the first successful deployment:
-
-| Secret | Required | Purpose |
+| Variable | Required | Value |
 | --- | --- | --- |
-| `VITE_SUPABASE_URL` | Yes | Existing Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | One of the two keys is required | Existing public anon key |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | One of the two keys is required | Existing public publishable key, if used instead of the anon key |
-| `VITE_SPOTIFY_CLIENT_ID` | Yes for Spotify login/playback | Spotify public client ID used by PKCE |
+| `VITE_SUPABASE_URL` | Yes | Existing VINYL-DIG Supabase project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yes | Existing project's active publishable key (preferred) |
+| `VITE_SPOTIFY_CLIENT_ID` | Optional | Spotify public client ID for PKCE login and Web Playback SDK |
 
-These `VITE_*` values are inserted into the public browser bundle during build; GitHub Secrets protect them only while Actions runs and do not make them private in the deployed app. The Supabase anon/publishable key is intended for browser use and must remain protected by the existing Supabase RLS policies. **Never add a Supabase service-role key, Spotify client secret, access token, or refresh token to GitHub Secrets or this repository.** Spotify uses the browser PKCE flow; no client secret is needed.
+The workflow also accepts the existing `VITE_SUPABASE_ANON_KEY` and `VITE_SPOTIFY_CLIENT_ID` names as Actions secrets for compatibility. The Supabase URL and browser key are public client configuration: they will be embedded in the deployed JavaScript. The publishable/anon key is designed for browser use and must be protected by the existing Supabase RLS policies. **Never add a Supabase service-role key, Spotify client secret, access token, or refresh token to repository variables, secrets, or source files.**
 
-The published app reads Supabase directly from the browser. No Replit API server or database proxy is included.
+The Spotify client ID is optional for the build and initial deployment. Without it, Spotify PKCE login and the Web Playback SDK cannot initialize; Spotify's official embed may still be available where the app has a valid album link.
 
 ## Provider configuration required for production
 
-The application code does not change provider dashboards or project settings. Before relying on authentication or Spotify playback at this Pages URL:
+Before relying on authentication or Spotify login at this Pages URL:
 
 1. Add `https://vinyldigstore-sketch.github.io/vinyl-dig-the-record-room/` and the `/auth/handoff` route to the existing Supabase Auth redirect allow list.
 2. Add the exact Spotify Redirect URI `https://vinyldigstore-sketch.github.io/vinyl-dig-the-record-room/spotify/callback` to the Spotify app's allow list.
@@ -38,12 +35,14 @@ The callback receiver accepts only a one-time `token_hash` fragment, removes the
 
 ## Static-hosting boundaries
 
-- **Works in a browser:** 3D rendering, static assets, record browsing, Supabase Auth and RLS-protected reads, Spotify PKCE/API/official embeds, WordPress public REST reads, and user-selected local audio.
-- **Not included:** Replit-managed API/server routes, server-side secrets, or any backend function. This app's current room flow does not call the Replit API server.
-- Spotify playback still depends on a supported browser, Spotify account/device eligibility, and the Spotify Dashboard Redirect URI. Official Embed playback retains Spotify's own control limitations.
-- Supabase-backed catalog and account features require the Actions secrets above and the existing project's policies and redirect settings. The migration does not change the Supabase database, schema, RLS, credentials, or auth settings.
+- **Browser capabilities:** 3D rendering, static assets, public record browsing, Supabase Auth and RLS-protected reads, Spotify PKCE/API/official embeds (subject to provider configuration), and user-selected local audio.
+- **Not included:** Replit-managed API/server routes, server-side secrets, or backend functions. The current room flow does not call the Replit API server.
+- Spotify playback depends on a supported browser, Spotify account/device eligibility, and the Spotify Dashboard Redirect URI. Official Embed playback retains Spotify's own control limitations.
+- Supabase-backed catalog and account features require the public configuration above and the existing project's policies and redirect settings. This migration does not change the Supabase database, schema, RLS, credentials, or auth settings.
 
-## Local checks
+## Validation
+
+Pull requests run dependency installation, TypeScript checks, auth handoff regression tests, and a production build. Deployment from `main` is skipped until the required Supabase URL and browser key are configured.
 
 ```sh
 pnpm install --frozen-lockfile
