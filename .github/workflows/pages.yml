@@ -46,35 +46,43 @@ jobs:
       - name: Type-check
         run: pnpm typecheck
 
-      - name: Verify browser configuration is present
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_SPOTIFY_CLIENT_ID: ${{ vars.VITE_SPOTIFY_CLIENT_ID }}
-        run: |
-          test -n "$VITE_SUPABASE_URL" || { echo "Set Actions variable VITE_SUPABASE_URL."; exit 1; }
-          if [ -z "$VITE_SUPABASE_ANON_KEY" ] && [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "Set VITE_SUPABASE_ANON_KEY or VITE_SUPABASE_PUBLISHABLE_KEY."
-            exit 1
-          fi
-          test -n "$VITE_SPOTIFY_CLIENT_ID" || { echo "Set Actions variable VITE_SPOTIFY_CLIENT_ID."; exit 1; }
+      - name: Run auth handoff regression tests
+        run: pnpm test:auth-handoff
 
       - name: Build static site
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_SPOTIFY_CLIENT_ID: ${{ vars.VITE_SPOTIFY_CLIENT_ID }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SPOTIFY_CLIENT_ID: ${{ secrets.VITE_SPOTIFY_CLIENT_ID }}
         run: |
           pnpm build
           cp dist/index.html dist/404.html
 
+      - name: Check whether deployment configuration is available
+        id: config
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SPOTIFY_CLIENT_ID: ${{ secrets.VITE_SPOTIFY_CLIENT_ID }}
+        run: |
+          if [ -n "$VITE_SUPABASE_URL" ] &&
+             { [ -n "$VITE_SUPABASE_ANON_KEY" ] || [ -n "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; } &&
+             [ -n "$VITE_SPOTIFY_CLIENT_ID" ]; then
+            echo "deploy_ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
+            echo "Type-check and static build completed; Pages deployment skipped because required Actions secrets are not all configured."
+          fi
+
       - name: Upload Pages artifact
+        if: steps.config.outputs.deploy_ready == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
       - name: Deploy Pages
+        if: steps.config.outputs.deploy_ready == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
