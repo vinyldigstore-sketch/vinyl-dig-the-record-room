@@ -103,3 +103,54 @@ test('expired or invalid token response is rejected without a session', async ()
   };
   assert.equal(await verifyMagicLinkToken(client, true, 'expired-hash'), 'invalid');
 });
+
+import { validateStoredSession } from '../src/lib/session-validation.ts';
+
+function storedSession() {
+  return { access_token: 'test-access-token', user: { id: 'user-1' } };
+}
+
+test('persisted session is restored only when Supabase validates the same user', async () => {
+  let signOutCalls = 0;
+  const client = {
+    auth: {
+      getUser: async (token) => {
+        assert.equal(token, 'test-access-token');
+        return { data: { user: { id: 'user-1' } }, error: null };
+      },
+      signOut: async () => { signOutCalls += 1; return { error: null }; },
+    },
+  };
+  assert.equal(await validateStoredSession(client, storedSession()), true);
+  assert.equal(signOutCalls, 0);
+});
+
+test('revoked or expired persisted session is cleared locally', async () => {
+  const calls = [];
+  const client = {
+    auth: {
+      getUser: async () => ({
+        data: { user: null },
+        error: { message: 'Invalid JWT', code: 'invalid_jwt' },
+      }),
+      signOut: async (options) => {
+        calls.push(options);
+        return { error: null };
+      },
+    },
+  };
+  assert.equal(await validateStoredSession(client, storedSession()), false);
+  assert.deepEqual(calls, [{ scope: 'local' }]);
+});
+
+test('persisted session with a different authenticated user is rejected', async () => {
+  let signOutCalls = 0;
+  const client = {
+    auth: {
+      getUser: async () => ({ data: { user: { id: 'other-user' } }, error: null }),
+      signOut: async () => { signOutCalls += 1; return { error: null }; },
+    },
+  };
+  assert.equal(await validateStoredSession(client, storedSession()), false);
+  assert.equal(signOutCalls, 1);
+});
