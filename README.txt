@@ -1,4 +1,4 @@
-VINYL DIG Central Auth — production package 0.1.10
+VINYL DIG Central Auth — production package 0.1.11
 
 Purpose
 - One WordPress account page for the four VINYL DIG services.
