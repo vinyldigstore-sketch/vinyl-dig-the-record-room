@@ -117,6 +117,80 @@ export function useSupabaseAuth(options: { enabled?: boolean } = {}) {
     };
   }, [client]);
 
+  useEffect(() => {
+    if (!client || window.parent === window) return;
+
+    const parentOrigin = 'https://vinyldigstore.com';
+    const target = 'record-room';
+    let handoffInProgress = false;
+
+    const reply = (payload: Record<string, unknown>) => {
+      window.parent.postMessage({ target, ...payload }, parentOrigin);
+    };
+
+    const handleCentralHandoff = (event: MessageEvent) => {
+      if (event.origin !== parentOrigin || event.source !== window.parent) return;
+      const message = event.data as {
+        type?: unknown;
+        target?: unknown;
+        session?: { access_token?: unknown; refresh_token?: unknown };
+      } | null;
+      if (!message || message.target !== target) return;
+
+      if (message.type === 'VD_CENTRAL_AUTH_PING') {
+        reply({ type: 'VD_CENTRAL_AUTH_READY' });
+        return;
+      }
+      if (message.type !== 'VD_CENTRAL_AUTH_SESSION' || handoffInProgress) return;
+
+      const accessToken = message.session?.access_token;
+      const refreshToken = message.session?.refresh_token;
+      if (
+        typeof accessToken !== 'string' || accessToken.length < 20 ||
+        typeof refreshToken !== 'string' || refreshToken.length < 10
+      ) {
+        reply({ type: 'VD_CENTRAL_AUTH_RESULT', ok: false, reason: 'invalid_payload' });
+        return;
+      }
+
+      handoffInProgress = true;
+      void (async () => {
+        try {
+          const { data, error: setSessionError } = await client.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (setSessionError || !data.session) {
+            throw setSessionError ?? new Error('Session handoff did not create a session.');
+          }
+
+          const { data: userData, error: userError } = await client.auth.getUser(
+            data.session.access_token,
+          );
+          if (userError || !userData.user || userData.user.id !== data.session.user.id) {
+            throw userError ?? new Error('The handed-off session could not be validated.');
+          }
+
+          setSession(data.session);
+          setError(null);
+          setDiagnostics(null);
+          setIsLoading(false);
+          reply({ type: 'VD_CENTRAL_AUTH_RESULT', ok: true, user_id: data.session.user.id });
+        } catch (handoffError) {
+          setDiagnostics(getAuthFailureDiagnostics(handoffError));
+          setError('共通ログインの状態を引き継げませんでした。再読み込みして再度お試しください。');
+          reply({ type: 'VD_CENTRAL_AUTH_RESULT', ok: false, reason: 'session_rejected' });
+        } finally {
+          handoffInProgress = false;
+        }
+      })();
+    };
+
+    window.addEventListener('message', handleCentralHandoff);
+    window.parent.postMessage({ type: 'VD_CENTRAL_AUTH_READY', target }, parentOrigin);
+    return () => window.removeEventListener('message', handleCentralHandoff);
+  }, [client]);
+
   const signIn = useCallback(async (email: string, password: string) => {
     if (!client) return false;
 
