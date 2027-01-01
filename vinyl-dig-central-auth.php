@@ -2,7 +2,7 @@
 /**
  * Plugin Name: VINYL DIG Central Auth
  * Description: Central email/password sign-in and secure shared-session handoff for VINYL DIG services.
- * Version: 0.1.10
+ * Version: 0.1.11
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: VINYL DIG
@@ -10,7 +10,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class Vinyl_Dig_Central_Auth {
-    const VERSION = '0.1.10';
+    const VERSION = '0.1.11';
     const OPTION = 'vinyl_dig_central_auth_settings';
     const HANDOFF_URL = 'https://vinyldigstore-sketch.github.io/vinyl-dig-the-record-room/auth/handoff';
 
