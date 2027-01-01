@@ -2,7 +2,7 @@
 /**
  * Plugin Name: VINYL DIG Central Auth
  * Description: Central email/password sign-in and secure shared-session handoff for VINYL DIG services.
- * Version: 0.1.12
+ * Version: 0.1.13
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: VINYL DIG
@@ -10,7 +10,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class Vinyl_Dig_Central_Auth {
-    const VERSION = '0.1.12';
+    const VERSION = '0.1.13';
     const OPTION = 'vinyl_dig_central_auth_settings';
     const HANDOFF_URL = 'https://vinyldigstore-sketch.github.io/vinyl-dig-the-record-room/auth/handoff';
 
@@ -19,6 +19,7 @@ final class Vinyl_Dig_Central_Auth {
         add_action('admin_init', [__CLASS__, 'register_settings']);
         add_shortcode('vinyl_dig_account', [__CLASS__, 'shortcode']);
         add_action('wp_enqueue_scripts', [__CLASS__, 'register_assets']);
+        add_action('wp_head', [__CLASS__, 'capture_homepage_handoff'], 0);
     }
 
     public static function defaults() {
@@ -76,6 +77,38 @@ final class Vinyl_Dig_Central_Auth {
         <?php
     }
 
+    public static function capture_homepage_handoff() {
+        if (is_admin() || !is_front_page()) return;
+        ?>
+        <script id="vd-central-auth-handoff-capture">
+        (function () {
+            try {
+                var params = new URLSearchParams(window.location.hash.slice(1));
+                var raw = params.get('vd_session');
+                if (!raw) return;
+
+                // Remove the one-time handoff from the address bar and current history entry immediately.
+                window.history.replaceState(window.history.state, document.title, window.location.pathname + window.location.search);
+
+                var session = JSON.parse(raw);
+                if (!session || typeof session.access_token !== 'string' ||
+                    typeof session.refresh_token !== 'string' ||
+                    session.access_token.length < 20 || session.access_token.length > 8192 ||
+                    session.refresh_token.length < 10 || session.refresh_token.length > 2048) {
+                    return;
+                }
+                window.__VD_CENTRAL_SESSION__ = {
+                    access_token: session.access_token,
+                    refresh_token: session.refresh_token
+                };
+            } catch (error) {
+                // Never log or expose session credentials.
+            }
+        })();
+        </script>
+        <?php
+    }
+
     public static function register_assets() {
         wp_register_script('vd-central-auth', plugins_url('assets/central-auth.js', __FILE__), [], self::VERSION, true);
     }
@@ -101,6 +134,7 @@ final class Vinyl_Dig_Central_Auth {
             'supabaseUrl' => $settings['supabase_url'],
             'publishableKey' => $settings['publishable_key'],
             'recordRoomUrl' => self::HANDOFF_URL,
+            'homeUrl' => home_url('/'),
             'ssoFunction' => $settings['supabase_url'] . '/functions/v1/record-room-sso',
             'signoutFunction' => $settings['supabase_url'] . '/functions/v1/central-global-signout',
             'services' => self::service_links(),
@@ -116,7 +150,7 @@ final class Vinyl_Dig_Central_Auth {
           <div class="vd-auth-account" hidden>
             <p class="vd-auth-email"></p>
             <button type="button" class="vd-auth-continue">4サービス共通ログインを有効化</button>
-            <p class="vd-auth-help">最初に一度だけ共通ログインを有効化してください。別タブのTHE RECORD ROOMで認証が完了した後、下の4サービスを同じブラウザーで利用できます。</p>
+            <p class="vd-auth-help">「4サービス共通ログイン」を押すと公式トップページへ戻り、4つの埋め込みサービスへログイン状態を引き継ぎます。</p>
             <nav class="vd-auth-services" aria-label="VINYL DIG services">
               <a href="https://vinyldigstore-sketch.github.io/my-dj-room/" target="_blank" rel="noopener noreferrer">MY RECORD COLLECTION ↗</a>
               <a href="https://vinyldigstore-sketch.github.io/vinyl-dig-the-record-room/" target="_blank" rel="noopener noreferrer">THE RECORD ROOM ↗</a>
