@@ -433,3 +433,18 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+
+/* HOMEPAGE EMBED: remove viewport-based minimum height only in the embedded instance. */
+html.vd-home-embed,
+html.vd-home-embed body,
+html.vd-home-embed #root {
+  min-height: 0 !important;
+  height: auto !important;
+}
+html.vd-home-embed .room-shell {
+  min-height: 0 !important;
+}
+html.vd-home-embed .main-layout {
+  min-height: 0 !important;
+}
