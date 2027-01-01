@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CENTRAL_LOGIN_SUCCESS_REDIRECT } from '../lib/auth-handoff';
 
 type HandoffError =
   | 'missing'
@@ -39,7 +40,7 @@ export default function AuthHandoffCallback({
         return;
       }
 
-      window.location.replace(import.meta.env.BASE_URL);
+      window.location.replace(CENTRAL_LOGIN_SUCCESS_REDIRECT);
     }).catch(() => {
       if (active) setError('invalid');
     });

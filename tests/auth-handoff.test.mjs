@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   captureHandoffTokenHash,
+  CENTRAL_LOGIN_SUCCESS_REDIRECT,
   getSupabaseProjectStatus,
   isExpectedSupabaseProjectUrl,
   isHandoffCallbackPath,
@@ -153,4 +154,11 @@ test('persisted session with a different authenticated user is rejected', async 
   };
   assert.equal(await validateStoredSession(client, storedSession()), false);
   assert.equal(signOutCalls, 1);
+});
+
+test('successful central login lands on MY RECORD COLLECTION', () => {
+  assert.equal(
+    CENTRAL_LOGIN_SUCCESS_REDIRECT,
+    'https://vinyldigstore-sketch.github.io/my-dj-room/',
+  );
 });

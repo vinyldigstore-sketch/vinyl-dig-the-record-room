@@ -1,4 +1,5 @@
 export const EXPECTED_SUPABASE_PROJECT_REF = 'jogisbfsyjeqxduaebhy';
+export const CENTRAL_LOGIN_SUCCESS_REDIRECT = 'https://vinyldigstore-sketch.github.io/my-dj-room/';
 
 export type HandoffFragmentResult =
   | Readonly<{ status: 'token'; tokenHash: string }>
