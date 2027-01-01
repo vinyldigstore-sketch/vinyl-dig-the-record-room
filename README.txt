@@ -25,8 +25,8 @@ VIRTUAL RECORD ROOM is intentionally excluded and remains login-free.
 Handoff flow
 1. Sign in on https://vinyldigstore.com/account/
 2. Select “4サービス共通ログインを有効化”.
-3. Complete the one-time handoff in THE RECORD ROOM.
-4. Open the other services in the same browser profile.
+3. The same tab completes the one-time handoff in THE RECORD ROOM.
+4. After verification, the same tab opens MY RECORD COLLECTION with the shared Supabase session.
 5. Use “中央ログアウト” from the account page to revoke refresh sessions globally.
 
 Security notes
