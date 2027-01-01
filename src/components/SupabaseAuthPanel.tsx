@@ -41,7 +41,7 @@ export default function SupabaseAuthPanel({ onAuthStateChange }: SupabaseAuthPan
   };
 
   return (
-    <section className="account-panel" aria-labelledby="account-panel-title" data-testid="panel-supabase-auth">
+    <section hidden className="account-panel" aria-labelledby="account-panel-title" data-testid="panel-supabase-auth">
       <div className="account-heading">
         <span className="account-kicker">VINYL DIG MEMBER</span>
         <h2 id="account-panel-title">共通アカウント</h2>
