@@ -126,10 +126,9 @@ function App() {
     return [...byId.values()];
   }, [publishedRecords.albums, collectionAlbums]);
   const [activeLibrary, setActiveLibrary] = useState<'public' | 'personal'>('public');
-  const personalLibraryAlbums = useMemo(
-    () => collectionAlbums.filter((album) => album.collectionRecordKind === 'personal'),
-    [collectionAlbums],
-  );
+  // MY COLLECTION is the complete signed-in user's collection: both catalog records
+  // saved through user_records (shared) and individually registered personal_records.
+  const personalLibraryAlbums = collectionAlbums;
   const sceneAlbums = activeLibrary === 'personal' ? personalLibraryAlbums : publishedRecords.albums;
   const visibleShelfAlbums = sceneAlbums;
   const collectionEmpty = publishedRecords.status === 'success' &&
