@@ -156,9 +156,9 @@ test('persisted session with a different authenticated user is rejected', async 
   assert.equal(signOutCalls, 1);
 });
 
-test('successful central login lands on MY RECORD COLLECTION', () => {
+test('successful central login returns to the VINYL DIG official homepage', () => {
   assert.equal(
     CENTRAL_LOGIN_SUCCESS_REDIRECT,
-    'https://vinyldigstore-sketch.github.io/my-dj-room/',
+    'https://vinyldigstore.com/',
   );
 });
