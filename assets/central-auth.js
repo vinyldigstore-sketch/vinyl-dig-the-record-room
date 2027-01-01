@@ -79,7 +79,7 @@
         if (!currentSession || !currentSession.access_token) return;
         continueButton.disabled = true;
         statusOverride = '';
-        showMessage('共通ログインを確認しています。完了するとMY RECORD COLLECTIONが開きます…');
+        showMessage('共通ログインを確認しています。完了するとVINYL DIG公式トップページへ戻ります…');
         try {
           var response = await fetch(cfg.ssoFunction, {
             method: 'POST',
