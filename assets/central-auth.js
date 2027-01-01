@@ -79,25 +79,22 @@
         if (!currentSession || !currentSession.access_token) return;
         continueButton.disabled = true;
         statusOverride = '';
-        showMessage('共通ログインを確認しています。完了するとVINYL DIG公式トップページへ戻ります…');
+        showMessage('4サービスへログイン状態を引き継いで、VINYL DIG公式トップページへ戻ります…');
         try {
-          var response = await fetch(cfg.ssoFunction, {
-            method: 'POST',
-            headers: {
-              Authorization: 'Bearer ' + currentSession.access_token,
-              apikey: cfg.publishableKey,
-              'Content-Type': 'application/json'
-            },
-            body: '{}',
-            credentials: 'omit',
-            cache: 'no-store'
-          });
-          var payload = await response.json().catch(function () { return {}; });
-          if (!response.ok || !payload || typeof payload.token_hash !== 'string' || payload.type !== 'magiclink') {
-            throw new Error('The sign-in handoff was rejected.');
+          if (typeof currentSession.access_token !== 'string' ||
+              typeof currentSession.refresh_token !== 'string') {
+            throw new Error('The active session is incomplete.');
           }
-          var target = new URL(cfg.recordRoomUrl);
-          target.hash = new URLSearchParams({ token_hash: payload.token_hash }).toString();
+          var target = new URL(cfg.homeUrl || 'https://vinyldigstore.com/');
+          if (target.origin !== 'https://vinyldigstore.com') {
+            throw new Error('The homepage destination is not allowed.');
+          }
+          target.hash = new URLSearchParams({
+            vd_session: JSON.stringify({
+              access_token: currentSession.access_token,
+              refresh_token: currentSession.refresh_token
+            })
+          }).toString();
           window.location.assign(target.toString());
         } catch (error) {
           showMessage('共通ログインの引き渡しに失敗しました。時間をおいて再度お試しください。');
