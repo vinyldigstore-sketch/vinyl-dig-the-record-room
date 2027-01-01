@@ -14,9 +14,9 @@ type AuthHandoffCallbackProps = {
 };
 
 const HANDOFF_ERROR_COPY: Record<HandoffError, string> = {
-  missing: '引き継ぎ情報がありません。MY RECORD COLLECTIONからもう一度お試しください。',
-  invalid: '引き継ぎリンクの形式が正しくありません。MY RECORD COLLECTIONからやり直してください。',
-  expired: '引き継ぎリンクは無効・期限切れ・使用済みの可能性があります。MY RECORD COLLECTIONから新しいリンクを発行してください。',
+  missing: '引き継ぎ情報がありません。VINYL DIG公式トップページからもう一度お試しください。',
+  invalid: '引き継ぎリンクの形式が正しくありません。VINYL DIG公式トップページから共通ログインをやり直してください。',
+  expired: '引き継ぎリンクは無効・期限切れ・使用済みの可能性があります。VINYL DIG公式トップページから共通ログインをやり直してください。',
   project_mismatch: '認証先のSupabaseプロジェクトが一致しません。安全のためログインを中止しました。',
   unavailable: '共通ログインを利用できません。時間をおいてもう一度お試しください。',
 };
@@ -61,7 +61,7 @@ export default function AuthHandoffCallback({
             : '一回限りの認証情報を確認しています。画面を閉じずにお待ちください。'}
         </p>
         {error && (
-          <a href={import.meta.env.BASE_URL}>レコードルームへ戻る</a>
+          <a href="https://vinyldigstore.com/">VINYL DIG公式トップページへ戻る</a>
         )}
       </section>
     </main>
