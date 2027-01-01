@@ -125,7 +125,13 @@ function App() {
     }
     return [...byId.values()];
   }, [publishedRecords.albums, collectionAlbums]);
-  const sceneAlbums = shelfAlbums;
+  const [activeLibrary, setActiveLibrary] = useState<'public' | 'personal'>('public');
+  const personalLibraryAlbums = useMemo(
+    () => collectionAlbums.filter((album) => album.collectionRecordKind === 'personal'),
+    [collectionAlbums],
+  );
+  const sceneAlbums = activeLibrary === 'personal' ? personalLibraryAlbums : publishedRecords.albums;
+  const visibleShelfAlbums = sceneAlbums;
   const collectionEmpty = publishedRecords.status === 'success' &&
     sceneAlbums.length === 0 &&
     (authUiState !== 'signed_in' || collectionLoaded);
@@ -156,9 +162,9 @@ function App() {
     [sceneAlbums, selectedId],
   );
   const filteredShelfAlbums = useMemo(() => {
-    if (activeGenre === 'ALL') return shelfAlbums;
-    return shelfAlbums.filter((album) => matchingGenres(album.genre).includes(activeGenre));
-  }, [activeGenre, shelfAlbums]);
+    if (activeGenre === 'ALL') return visibleShelfAlbums;
+    return visibleShelfAlbums.filter((album) => matchingGenres(album.genre).includes(activeGenre));
+  }, [activeGenre, visibleShelfAlbums]);
   const filteredSceneAlbums = useMemo(() => {
     if (activeGenre === 'ALL') return sceneAlbums;
     return sceneAlbums.filter((album) => matchingGenres(album.genre).includes(activeGenre));
@@ -827,12 +833,12 @@ function App() {
           <div className="shelf-head">
             <h2>今夜の棚</h2>
             <div className="shelf-head-actions">
-              <span>{collectionSummary}</span>
+              <span>{activeLibrary === 'personal' ? `MY COLLECTION ${personalLibraryAlbums.length}件` : collectionSummary}</span>
               <button
                 className="collection-refresh-button"
                 type="button"
                 onClick={refreshRecordData}
-                disabled={publishedRecords.status === 'loading'}
+                disabled={publishedRecords.status === 'loading' || (activeLibrary === 'personal' && collection.status === 'loading')}
                 aria-label="レコード一覧を再読み込み"
                 data-testid="button-refresh-records"
               >
@@ -840,6 +846,28 @@ function App() {
               </button>
             </div>
           </div>
+          <nav className="genre-filter library-filter" aria-label="表示するレコード" data-testid="library-filter">
+            <div className="genre-filter-track" role="group" aria-label="レコードの一覧">
+              <button
+                className={`genre-filter-button${activeLibrary === 'public' ? ' active' : ''}`}
+                type="button"
+                aria-pressed={activeLibrary === 'public'}
+                onClick={() => { setActiveLibrary('public'); setActiveGenre('ALL'); }}
+                data-testid="button-library-public"
+              >
+                PUBLIC CATALOG
+              </button>
+              <button
+                className={`genre-filter-button${activeLibrary === 'personal' ? ' active' : ''}`}
+                type="button"
+                aria-pressed={activeLibrary === 'personal'}
+                onClick={() => { setActiveLibrary('personal'); setActiveGenre('ALL'); }}
+                data-testid="button-library-personal"
+              >
+                MY COLLECTION
+              </button>
+            </div>
+          </nav>
           <nav className="genre-filter" aria-label="ジャンルで絞り込む" data-testid="genre-filter">
             <div className="genre-filter-track" role="group" aria-label="レコードのジャンル">
               {GENRE_FILTERS.map((genre) => (
@@ -913,7 +941,7 @@ function App() {
             )}
             {sceneAlbums.length === 0 && (
               <div className="collection-empty" data-testid="status-collection-empty">
-                {collectionNotice ?? '公開中のレコードはありません。'}
+                {activeLibrary === 'personal' ? 'MY COLLECTIONに登録したレコードはまだありません。' : (collectionNotice ?? '公開中のレコードはありません。')}
               </div>
             )}
           </div>
