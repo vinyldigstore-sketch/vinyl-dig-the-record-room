@@ -629,32 +629,6 @@ function App() {
           </button>
         </div>
       </header>
-      <nav className="product-nav" aria-label="VINYL DIGの各ルーム">
-        <a
-          className="product-nav-current"
-          href={import.meta.env.BASE_URL}
-          aria-current="page"
-          title="THE RECORD ROOM"
-        >
-          THE RECORD ROOM
-        </a>
-        <a
-          href="https://vinyldigstore-sketch.github.io/vinyl-dig-record-room/"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="VIRTUAL RECORD ROOM"
-        >
-          VIRTUAL ROOM
-        </a>
-        <a
-          href="https://vinyldigstore-sketch.github.io/my-dj-room/"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="MY RECORD COLLECTION"
-        >
-          MY COLLECTION
-        </a>
-      </nav>
       <main className="main-layout">
         <section className="room-main" aria-label="3Dレコードルーム">
           <div className="eyebrow">
