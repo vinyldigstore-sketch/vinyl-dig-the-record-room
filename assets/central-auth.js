@@ -77,15 +77,9 @@
 
       continueButton.addEventListener('click', async function () {
         if (!currentSession || !currentSession.access_token) return;
-        var popup = window.open('about:blank', '_blank');
-        if (!popup) {
-          showMessage('ポップアップがブロックされました。許可してからもう一度お試しください。');
-          return;
-        }
-        try { popup.opener = null; } catch (error) {}
         continueButton.disabled = true;
         statusOverride = '';
-        showMessage('一回限りの共通ログイン情報を準備しています…');
+        showMessage('共通ログインを確認しています。完了するとMY RECORD COLLECTIONが開きます…');
         try {
           var response = await fetch(cfg.ssoFunction, {
             method: 'POST',
@@ -104,10 +98,8 @@
           }
           var target = new URL(cfg.recordRoomUrl);
           target.hash = new URLSearchParams({ token_hash: payload.token_hash }).toString();
-          popup.location.replace(target.toString());
-          showMessage('別タブで共通ログインを確認しています。THE RECORD ROOMの画面が開いたら、4サービスのリンクを利用できます。');
+          window.location.assign(target.toString());
         } catch (error) {
-          try { popup.close(); } catch (closeError) {}
           showMessage('共通ログインの引き渡しに失敗しました。時間をおいて再度お試しください。');
         } finally {
           continueButton.disabled = false;
