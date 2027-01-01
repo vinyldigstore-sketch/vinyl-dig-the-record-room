@@ -1,4 +1,4 @@
-VINYL DIG Central Auth — production package 0.1.11
+VINYL DIG Central Auth — production package 0.1.12
 
 Purpose
 - One WordPress account page for the four VINYL DIG services.
@@ -26,7 +26,7 @@ Handoff flow
 1. Sign in on https://vinyldigstore.com/account/
 2. Select “4サービス共通ログインを有効化”.
 3. The same tab completes the one-time handoff in THE RECORD ROOM.
-4. After verification, the same tab opens MY RECORD COLLECTION with the shared Supabase session.
+4. After verification, the same tab returns to the VINYL DIG official homepage. The four embedded services then restore the shared Supabase session.
 5. Use “中央ログアウト” from the account page to revoke refresh sessions globally.
 
 Security notes
