@@ -73,6 +73,8 @@ function SpotifyStreamingPanelContent({
   onStopAllPlayback,
 }: SpotifyStreamingPanelProps) {
   const albumUri = link?.spotifyEntityType === 'album' ? link.spotifyUri ?? null : null;
+  const playlistUri = link?.spotifyEntityType === 'playlist' ? link.spotifyUri ?? null : null;
+  const collectionUri = albumUri ?? playlistUri;
   const directTrackUri = link?.spotifyEntityType === 'track' ? link.spotifyUri ?? null : null;
   const selectedTrack = playback.albumTracks.find((track) => track.uri === selectedTrackUri) ?? null;
   const isAuthenticated = playback.authStatus === 'authenticated';
@@ -80,14 +82,14 @@ function SpotifyStreamingPanelContent({
   const nowPlaying = playback.playback;
 
   useEffect(() => {
-    if (albumUri && isAuthenticated) {
-      void playback.loadAlbumTracks(albumUri);
+    if (collectionUri && isAuthenticated) {
+      void playback.loadAlbumTracks(collectionUri);
     } else {
       playback.clearAlbumTracks();
     }
     return () => playback.clearAlbumTracks();
   }, [
-    albumUri,
+    collectionUri,
     isAuthenticated,
     playback.clearAlbumTracks,
     playback.loadAlbumTracks,
@@ -181,11 +183,6 @@ function SpotifyStreamingPanelContent({
         </p>
       )}
 
-      {link?.spotifyEntityType === 'playlist' && (
-        <p className="spotify-stream-message" role="status">
-          プレイリストは公式プレーヤーで再生できます。
-        </p>
-      )}
       {link?.spotifyEntityType === 'track' && directTrackUri && (
         <div className="spotify-track-source">
           <span>このレコードに紐づく曲 · {album.artist} / {album.title}</span>
@@ -204,20 +201,20 @@ function SpotifyStreamingPanelContent({
         </div>
       )}
 
-      {albumUri && isAuthenticated && (
+      {collectionUri && isAuthenticated && (
         <div className="spotify-album-track-picker">
           <div className="spotify-track-picker-heading">
-            <strong>アルバムの曲を選択</strong>
+            <strong>{playlistUri ? 'プレイリストの曲を選択' : 'アルバムの曲を選択'}</strong>
             <button
               type="button"
-              onClick={() => void playback.loadAlbumTracks(albumUri)}
+              onClick={() => void playback.loadAlbumTracks(collectionUri)}
               disabled={playback.albumTracksStatus === 'loading'}
             >
               曲一覧を再取得
             </button>
           </div>
           <p className="spotify-stream-message">
-            再生を始める曲を選ぶと、その曲からアルバムの曲順で連続再生します。
+            {playlistUri ? '再生を始める曲を選ぶと、その曲からプレイリストの順で再生します。' : '再生を始める曲を選ぶと、その曲からアルバムの曲順で連続再生します。'}
           </p>
           {playback.albumTracksStatus === 'loading' && <p role="status">Spotifyから曲一覧を取得しています…</p>}
           {playback.albumTracksMessage && (
@@ -252,7 +249,7 @@ function SpotifyStreamingPanelContent({
             <button
               className="spotify-connect-button"
               type="button"
-              onClick={() => void handlePlay(selectedTrack.uri)}
+              onClick={() => void (playlistUri ? playback.playPlaylistTrack(playlistUri, selectedTrack.uri) : handlePlay(selectedTrack.uri))}
               disabled={!sdkReady || !selectedTrack.isPlayable}
               data-testid="button-spotify-play-selected-track"
             >

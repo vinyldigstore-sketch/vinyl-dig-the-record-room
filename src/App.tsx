@@ -682,6 +682,47 @@ function App() {
             <span>触れて、回して、見つける。</span>
             <span>マウス / タッチ操作に対応</span>
           </div>
+      <div className="mobile-action-dock" aria-label="レコード操作" data-testid="mobile-action-dock">
+        <div className="mobile-dock-progress" aria-live="polite">
+          <div className="mobile-dock-copy">
+            <span className="mobile-dock-step">{musicPlaying ? 'PLAYING' : musicPaused ? 'PAUSED' : `${progressNumber.toString().padStart(2, '0')} / 05`}</span>
+            <span className="mobile-dock-label">{musicPlaying ? 'レコードを再生中' : musicPaused ? '一時停止中' : currentStep}</span>
+          </div>
+          <div className="mobile-progress-track" aria-hidden="true">
+            <span style={{ width: `${Math.max(progressPercent, phase === 'choose' ? 4 : 0)}%` }} />
+          </div>
+          {isTransitioning && <span className="mobile-transition-status">{transitionLabels[phase]}</span>}
+        </div>
+        <div className="mobile-dock-controls">
+          <button
+            className="mobile-pause-button"
+            type="button"
+            onClick={toggleNeedle}
+            aria-pressed={turntableNeedleDown}
+            data-testid="mobile-needle-toggle"
+          >
+            {turntableNeedleDown ? '針を上げる' : '針を落とす'}
+          </button>
+          {phase === 'playing' || phase === 'paused' ? (
+            <>
+              <button className="mobile-pause-button" onClick={playing ? () => void pausePlayback() : () => void resumePlayback()} data-testid={playing ? 'mobile-pause-action' : 'mobile-resume-action'}>
+                {playing ? '一時停止' : '再開'}
+              </button>
+              <button className="mobile-stop-button" onClick={() => void stopAllPlayback()} data-testid="mobile-stop-action">停止</button>
+            </>
+          ) : !(phase === 'platter' && musicEmbedIsActive) ? (
+            <button
+                className="mobile-action-button"
+                onClick={handleMobileAction}
+                disabled={isTransitioning}
+                aria-busy={isTransitioning}
+                data-testid="mobile-primary-action"
+              >
+                {phase === 'choose' ? 'レコードを選ぶ' : isTransitioning ? '動作中…' : actionLabel}
+            </button>
+          ) : null}
+        </div>
+      </div>
         </section>
 
         <aside className="side-panel">
@@ -974,47 +1015,7 @@ function App() {
           </div>
         </section>
       </main>
-      <div className="mobile-action-dock" aria-label="レコード操作" data-testid="mobile-action-dock">
-        <div className="mobile-dock-progress" aria-live="polite">
-          <div className="mobile-dock-copy">
-            <span className="mobile-dock-step">{musicPlaying ? 'PLAYING' : musicPaused ? 'PAUSED' : `${progressNumber.toString().padStart(2, '0')} / 05`}</span>
-            <span className="mobile-dock-label">{musicPlaying ? 'レコードを再生中' : musicPaused ? '一時停止中' : currentStep}</span>
-          </div>
-          <div className="mobile-progress-track" aria-hidden="true">
-            <span style={{ width: `${Math.max(progressPercent, phase === 'choose' ? 4 : 0)}%` }} />
-          </div>
-          {isTransitioning && <span className="mobile-transition-status">{transitionLabels[phase]}</span>}
-        </div>
-        <div className="mobile-dock-controls">
-          <button
-            className="mobile-pause-button"
-            type="button"
-            onClick={toggleNeedle}
-            aria-pressed={turntableNeedleDown}
-            data-testid="mobile-needle-toggle"
-          >
-            {turntableNeedleDown ? '針を上げる' : '針を落とす'}
-          </button>
-          {phase === 'playing' || phase === 'paused' ? (
-            <>
-              <button className="mobile-pause-button" onClick={playing ? () => void pausePlayback() : () => void resumePlayback()} data-testid={playing ? 'mobile-pause-action' : 'mobile-resume-action'}>
-                {playing ? '一時停止' : '再開'}
-              </button>
-              <button className="mobile-stop-button" onClick={() => void stopAllPlayback()} data-testid="mobile-stop-action">停止</button>
-            </>
-          ) : !(phase === 'platter' && musicEmbedIsActive) ? (
-            <button
-                className="mobile-action-button"
-                onClick={handleMobileAction}
-                disabled={isTransitioning}
-                aria-busy={isTransitioning}
-                data-testid="mobile-primary-action"
-              >
-                {phase === 'choose' ? 'レコードを選ぶ' : isTransitioning ? '動作中…' : actionLabel}
-            </button>
-          ) : null}
-        </div>
-      </div>
+
     </div>
   );
 }

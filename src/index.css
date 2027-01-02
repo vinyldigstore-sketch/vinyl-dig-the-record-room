@@ -359,7 +359,7 @@ button { cursor: pointer; }
   .top-right { font-size: 9px; }
   .product-nav { min-height: 34px; gap: clamp(12px, 5vw, 22px); padding-inline: 10px; }
   .product-nav a { font-size: 7px; letter-spacing: .07em; }
-  .main-layout { display: flex; flex-direction: column; gap: 22px; padding: 22px 16px calc(116px + env(safe-area-inset-bottom)); }
+  .main-layout { display: flex; flex-direction: column; gap: 22px; padding: 22px 16px 30px; }
   .room-title { font-size: 29px; margin-top: 10px; }
   .room-subtitle { margin-bottom: 15px; font-size: 12px; }
   .scene-frame { height: min(62vh, 470px); min-height: 340px; }
@@ -384,20 +384,18 @@ button { cursor: pointer; }
   .scene-caption { font-size: 8px; }
   .desktop-only-action { display: none; }
   .mobile-action-dock {
-    position: fixed;
-    z-index: 20;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    position: relative;
+    z-index: 2;
+    width: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12px;
-    padding: 11px 16px calc(11px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgba(226,205,169,.2);
-    background: rgba(22,16,13,.96);
-    box-shadow: 0 -10px 32px rgba(0,0,0,.26);
-    backdrop-filter: blur(18px);
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 11px;
+    border: 1px solid rgba(226,205,169,.2);
+    background: rgba(22,16,13,.94);
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
   }
   .mobile-dock-progress { min-width: 0; }
   .mobile-dock-controls { display: flex; align-items: center; gap: 7px; }

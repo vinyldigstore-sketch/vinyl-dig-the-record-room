@@ -112,6 +112,7 @@ let spotifySdkPromise: Promise<SpotifySdk> | null = null;
 const spotifySdkScriptUrl = 'https://sdk.scdn.co/spotify-player.js';
 const spotifyTrackUriPattern = /^spotify:track:([A-Za-z0-9]{22})$/;
 const spotifyAlbumUriPattern = /^spotify:album:([A-Za-z0-9]{22})$/;
+const spotifyPlaylistUriPattern = /^spotify:playlist:([A-Za-z0-9]{22})$/;
 
 function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -849,11 +850,12 @@ export function useSpotifyPlayback() {
 
   const loadAlbumTracks = useCallback(async (albumUri: string) => {
     const albumId = spotifyAlbumUriPattern.exec(albumUri)?.[1];
+    const playlistId = spotifyPlaylistUriPattern.exec(albumUri)?.[1];
     const requestId = ++albumRequestIdRef.current;
-    if (!albumId) {
+    if (!albumId && !playlistId) {
       setAlbumTracks([]);
       setAlbumTracksStatus('error');
-      setAlbumTracksMessage('Spotifyアルバムのリンクを確認できません。');
+      setAlbumTracksMessage('Spotifyアルバムまたはプレイリストのリンクを確認できません。');
       return;
     }
     setAlbumTracks([]);
@@ -864,7 +866,10 @@ export function useSpotifyPlayback() {
       let offset = 0;
       let hasMore = true;
       while (hasMore && offset < 500) {
-        const response = await apiRequest(`/albums/${albumId}/tracks?limit=50&offset=${offset}`);
+        const endpoint = albumId
+          ? `/albums/${albumId}/tracks?limit=50&offset=${offset}`
+          : `/playlists/${playlistId}/tracks?limit=50&offset=${offset}&fields=items(track(id,uri,name,artists,duration_ms,is_playable)),next`;
+        const response = await apiRequest(endpoint);
         if (!response.ok) {
           setAlbumTracksStatus('error');
           setAlbumTracksMessage(
@@ -881,7 +886,11 @@ export function useSpotifyPlayback() {
         const payload = await response.json() as { items?: unknown; next?: unknown };
         const rawItems = Array.isArray(payload.items) ? payload.items : [];
         const page = rawItems
-          .map(mapCatalogTrack)
+          .map((item) => {
+            if (!playlistId) return mapCatalogTrack(item);
+            if (!item || typeof item !== 'object') return null;
+            return mapCatalogTrack((item as { track?: unknown }).track);
+          })
           .filter((track): track is SpotifyCatalogTrack => !!track);
         allTracks.push(...page);
         offset += rawItems.length;
@@ -891,7 +900,7 @@ export function useSpotifyPlayback() {
       setAlbumTracks(allTracks);
       setAlbumTracksStatus(allTracks.length > 0 ? 'success' : 'empty');
       setAlbumTracksMessage(
-        allTracks.length > 0 ? null : 'このアルバムから再生できる曲を見つけられませんでした。',
+        allTracks.length > 0 ? null : 'このリンクから再生できる曲を見つけられませんでした。',
       );
     } catch {
       if (requestId !== albumRequestIdRef.current) return;
@@ -974,6 +983,14 @@ export function useSpotifyPlayback() {
     return startPlayback({ context_uri: albumUri, offset: { uri: trackUri } });
   }, [startPlayback]);
 
+  const playPlaylistTrack = useCallback(async (playlistUri: string, trackUri: string) => {
+    if (!spotifyPlaylistUriPattern.test(playlistUri) || !spotifyTrackUriPattern.test(trackUri)) {
+      setPlaybackMessage('プレイリストまたは曲のSpotifyリンクを確認してください。');
+      return false;
+    }
+    return startPlayback({ context_uri: playlistUri, offset: { uri: trackUri } });
+  }, [startPlayback]);
+
   const runPlayerCommand = useCallback(async (
     command: (player: SpotifyPlayer) => Promise<void>,
     action: string,
@@ -1053,6 +1070,7 @@ export function useSpotifyPlayback() {
     clearAlbumTracks,
     playTrack,
     playAlbumTrack,
+    playPlaylistTrack,
     togglePlay,
     pause,
     stop,
