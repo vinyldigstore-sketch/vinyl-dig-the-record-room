@@ -111,7 +111,8 @@ type InitializationResult =
 let spotifySdkPromise: Promise<SpotifySdk> | null = null;
 const spotifySdkScriptUrl = 'https://sdk.scdn.co/spotify-player.js';
 const spotifyTrackUriPattern = /^spotify:track:([A-Za-z0-9]{22})$/;
-const spotifyAlbumUriPattern = /^spotify:album:([A-Za-z0-9]{22})$/;\nconst spotifyPlaylistUriPattern = /^spotify:playlist:([A-Za-z0-9]{22})$/;
+const spotifyAlbumUriPattern = /^spotify:album:([A-Za-z0-9]{22})$/;
+const spotifyPlaylistUriPattern = /^spotify:playlist:([A-Za-z0-9]{22})$/;
 
 function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -878,7 +879,7 @@ export function useSpotifyPlayback() {
                 ? 'Spotifyの許可またはアプリの利用枠を確認してください。'
                 : response.status === 429
                   ? 'Spotifyへのアクセスが集中しています。時間をおいて再試行してください。'
-                  : '曲一覧を取得できませんでした。公式埋め込みをお試しください。',
+                  : 'アルバムの曲一覧を取得できませんでした。公式埋め込みをお試しください。',
           );
           return;
         }
@@ -908,3 +909,173 @@ export function useSpotifyPlayback() {
     }
   }, [apiRequest]);
 
+  const startPlayback = useCallback(async (request: SpotifyPlaybackRequest) => {
+    const player = playerRef.current;
+    if (!player || !deviceId || sdkStatus !== 'ready') {
+      setPlaybackMessage('Spotifyプレーヤーの準備ができていません。Premium状態と接続を確認してください。');
+      try {
+        await player?.pause();
+      } catch {
+        // Keep the visible playback state tied to SDK events.
+      }
+      return false;
+    }
+    setPlaybackMessage(null);
+    try {
+      await player.activateElement();
+      const response = await apiRequest(`/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(request),
+      });
+      if (!response.ok) {
+        try {
+          await player.pause();
+        } catch {
+          // Keep the visible playback state tied to SDK events.
+        }
+        setPlaybackMessage(
+          response.status === 403
+            ? 'Spotify Premium、再生許可、アプリの利用枠を確認してください。'
+            : response.status === 404
+              ? '再生デバイスが見つかりません。プレーヤーを再接続してください。'
+              : response.status === 429
+                ? 'Spotifyへのアクセスが集中しています。少し待ってから再生してください。'
+                : 'Spotifyで再生を開始できませんでした。公式埋め込みをお試しください。',
+        );
+        return false;
+      }
+      setPlaybackMessage(null);
+      return true;
+    } catch {
+      try {
+        await player.pause();
+      } catch {
+        // Keep the visible playback state tied to SDK events.
+      }
+      setPlaybackMessage('Spotifyで再生を開始できません。認証とネットワークを確認してください。');
+      return false;
+    }
+  }, [apiRequest, deviceId, sdkStatus]);
+
+  const playTrack = useCallback(async (uri: string) => {
+    if (!spotifyTrackUriPattern.test(uri)) {
+      setPlaybackMessage('再生にはSpotifyの曲リンクを選択してください。');
+      try {
+        await playerRef.current?.pause();
+      } catch {
+        // Keep the visible playback state tied to SDK events.
+      }
+      return false;
+    }
+    return startPlayback({ uris: [uri] });
+  }, [startPlayback]);
+
+  const playAlbumTrack = useCallback(async (albumUri: string, trackUri: string) => {
+    if (!spotifyAlbumUriPattern.test(albumUri) || !spotifyTrackUriPattern.test(trackUri)) {
+      setPlaybackMessage('アルバムまたは曲のSpotifyリンクを確認してください。');
+      try {
+        await playerRef.current?.pause();
+      } catch {
+        // Keep the visible playback state tied to SDK events.
+      }
+      return false;
+    }
+    return startPlayback({ context_uri: albumUri, offset: { uri: trackUri } });
+  }, [startPlayback]);
+
+  const playPlaylistTrack = useCallback(async (playlistUri: string, trackUri: string) => {
+    if (!spotifyPlaylistUriPattern.test(playlistUri) || !spotifyTrackUriPattern.test(trackUri)) {
+      setPlaybackMessage('プレイリストまたは曲のSpotifyリンクを確認してください。');
+      return false;
+    }
+    return startPlayback({ context_uri: playlistUri, offset: { uri: trackUri } });
+  }, [startPlayback]);
+
+  const runPlayerCommand = useCallback(async (
+    command: (player: SpotifyPlayer) => Promise<void>,
+    action: string,
+  ): Promise<boolean> => {
+    const player = playerRef.current;
+    if (!player) {
+      setPlaybackMessage('Spotifyプレーヤーが接続されていません。');
+      return false;
+    }
+    try {
+      await command(player);
+      setPlaybackMessage(null);
+      return true;
+    } catch {
+      setPlaybackMessage(`Spotifyで${action}できませんでした。プレーヤーの状態を確認してください。`);
+      return false;
+    }
+  }, []);
+
+  const togglePlay = useCallback(
+    () => runPlayerCommand((player) => player.togglePlay(), '再生状態を変更'),
+    [runPlayerCommand],
+  );
+  const pause = useCallback(
+    () => runPlayerCommand((player) => player.pause(), '一時停止'),
+    [runPlayerCommand],
+  );
+  const stop = useCallback(
+    () => runPlayerCommand(async (player) => {
+      await player.pause();
+      await player.seek(0);
+    }, '停止'),
+    [runPlayerCommand],
+  );
+  const previous = useCallback(
+    () => runPlayerCommand((player) => player.previousTrack(), '前の曲へ移動'),
+    [runPlayerCommand],
+  );
+  const next = useCallback(
+    () => runPlayerCommand((player) => player.nextTrack(), '次の曲へ移動'),
+    [runPlayerCommand],
+  );
+  const setVolume = useCallback(async (nextVolume: number) => {
+    const normalized = Math.min(1, Math.max(0, nextVolume));
+    volumeRef.current = normalized;
+    setVolumeState(normalized);
+    if (playerRef.current) {
+      await runPlayerCommand((player) => player.setVolume(normalized), '音量を変更');
+    }
+  }, [runPlayerCommand]);
+
+  const clearAlbumTracks = useCallback(() => {
+    albumRequestIdRef.current += 1;
+    setAlbumTracks([]);
+    setAlbumTracksStatus('idle');
+    setAlbumTracksMessage(null);
+  }, []);
+
+  return {
+    clientIdConfigured: !!clientId,
+    redirectUri,
+    authStatus,
+    authMessage,
+    sdkStatus,
+    sdkMessage,
+    deviceId,
+    playback,
+    volume,
+    playbackMessage,
+    albumTracks,
+    albumTracksStatus,
+    albumTracksMessage,
+    authFallbackUrl,
+    connect,
+    logout,
+    loadAlbumTracks,
+    clearAlbumTracks,
+    playTrack,
+    playAlbumTrack,
+    playPlaylistTrack,
+    togglePlay,
+    pause,
+    stop,
+    previous,
+    next,
+    setVolume,
+  };
+}
