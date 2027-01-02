@@ -42,9 +42,9 @@ export type RecordRoomPhase =
 export type RecordRoomTransition = 'taking-sleeve' | 'extracting-vinyl' | 'placing-vinyl';
 
 const TRANSITION_DURATIONS: Record<RecordRoomTransition, number> = {
-  'taking-sleeve': 0.72,
-  'extracting-vinyl': 0.84,
-  'placing-vinyl': 0.78,
+  'taking-sleeve': 1.15,
+  'extracting-vinyl': 1.35,
+  'placing-vinyl': 1.3,
 };
 const JACKET_HAND_POSITION: [number, number, number] = [-1.06, 1.1, 0.23];
 const VINYL_EXTRACT_START: [number, number, number] = [-0.99, 1.14, 0.3];
