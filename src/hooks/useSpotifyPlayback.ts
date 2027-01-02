@@ -111,7 +111,7 @@ type InitializationResult =
 let spotifySdkPromise: Promise<SpotifySdk> | null = null;
 const spotifySdkScriptUrl = 'https://sdk.scdn.co/spotify-player.js';
 const spotifyTrackUriPattern = /^spotify:track:([A-Za-z0-9]{22})$/;
-const spotifyAlbumUriPattern = /^spotify:album:([A-Za-z0-9]{22})$/;
+const spotifyAlbumUriPattern = /^spotify:album:([A-Za-z0-9]{22})$/;\nconst spotifyPlaylistUriPattern = /^spotify:playlist:([A-Za-z0-9]{22})$/;
 
 function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -849,11 +849,12 @@ export function useSpotifyPlayback() {
 
   const loadAlbumTracks = useCallback(async (albumUri: string) => {
     const albumId = spotifyAlbumUriPattern.exec(albumUri)?.[1];
+    const playlistId = spotifyPlaylistUriPattern.exec(albumUri)?.[1];
     const requestId = ++albumRequestIdRef.current;
-    if (!albumId) {
+    if (!albumId && !playlistId) {
       setAlbumTracks([]);
       setAlbumTracksStatus('error');
-      setAlbumTracksMessage('Spotifyアルバムのリンクを確認できません。');
+      setAlbumTracksMessage('Spotifyアルバムまたはプレイリストのリンクを確認できません。');
       return;
     }
     setAlbumTracks([]);
@@ -864,7 +865,10 @@ export function useSpotifyPlayback() {
       let offset = 0;
       let hasMore = true;
       while (hasMore && offset < 500) {
-        const response = await apiRequest(`/albums/${albumId}/tracks?limit=50&offset=${offset}`);
+        const endpoint = albumId
+          ? `/albums/${albumId}/tracks?limit=50&offset=${offset}`
+          : `/playlists/${playlistId}/tracks?limit=50&offset=${offset}&fields=items(track(id,uri,name,artists,duration_ms,is_playable)),next`;
+        const response = await apiRequest(endpoint);
         if (!response.ok) {
           setAlbumTracksStatus('error');
           setAlbumTracksMessage(
@@ -874,14 +878,18 @@ export function useSpotifyPlayback() {
                 ? 'Spotifyの許可またはアプリの利用枠を確認してください。'
                 : response.status === 429
                   ? 'Spotifyへのアクセスが集中しています。時間をおいて再試行してください。'
-                  : 'アルバムの曲一覧を取得できませんでした。公式埋め込みをお試しください。',
+                  : '曲一覧を取得できませんでした。公式埋め込みをお試しください。',
           );
           return;
         }
         const payload = await response.json() as { items?: unknown; next?: unknown };
         const rawItems = Array.isArray(payload.items) ? payload.items : [];
         const page = rawItems
-          .map(mapCatalogTrack)
+          .map((item) => {
+            if (!playlistId) return mapCatalogTrack(item);
+            if (!item || typeof item !== 'object') return null;
+            return mapCatalogTrack((item as { track?: unknown }).track);
+          })
           .filter((track): track is SpotifyCatalogTrack => !!track);
         allTracks.push(...page);
         offset += rawItems.length;
@@ -891,7 +899,7 @@ export function useSpotifyPlayback() {
       setAlbumTracks(allTracks);
       setAlbumTracksStatus(allTracks.length > 0 ? 'success' : 'empty');
       setAlbumTracksMessage(
-        allTracks.length > 0 ? null : 'このアルバムから再生できる曲を見つけられませんでした。',
+        allTracks.length > 0 ? null : 'このリンクから再生できる曲を見つけられませんでした。',
       );
     } catch {
       if (requestId !== albumRequestIdRef.current) return;
@@ -900,164 +908,3 @@ export function useSpotifyPlayback() {
     }
   }, [apiRequest]);
 
-  const startPlayback = useCallback(async (request: SpotifyPlaybackRequest) => {
-    const player = playerRef.current;
-    if (!player || !deviceId || sdkStatus !== 'ready') {
-      setPlaybackMessage('Spotifyプレーヤーの準備ができていません。Premium状態と接続を確認してください。');
-      try {
-        await player?.pause();
-      } catch {
-        // Keep the visible playback state tied to SDK events.
-      }
-      return false;
-    }
-    setPlaybackMessage(null);
-    try {
-      await player.activateElement();
-      const response = await apiRequest(`/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
-        method: 'PUT',
-        body: JSON.stringify(request),
-      });
-      if (!response.ok) {
-        try {
-          await player.pause();
-        } catch {
-          // Keep the visible playback state tied to SDK events.
-        }
-        setPlaybackMessage(
-          response.status === 403
-            ? 'Spotify Premium、再生許可、アプリの利用枠を確認してください。'
-            : response.status === 404
-              ? '再生デバイスが見つかりません。プレーヤーを再接続してください。'
-              : response.status === 429
-                ? 'Spotifyへのアクセスが集中しています。少し待ってから再生してください。'
-                : 'Spotifyで再生を開始できませんでした。公式埋め込みをお試しください。',
-        );
-        return false;
-      }
-      setPlaybackMessage(null);
-      return true;
-    } catch {
-      try {
-        await player.pause();
-      } catch {
-        // Keep the visible playback state tied to SDK events.
-      }
-      setPlaybackMessage('Spotifyで再生を開始できません。認証とネットワークを確認してください。');
-      return false;
-    }
-  }, [apiRequest, deviceId, sdkStatus]);
-
-  const playTrack = useCallback(async (uri: string) => {
-    if (!spotifyTrackUriPattern.test(uri)) {
-      setPlaybackMessage('再生にはSpotifyの曲リンクを選択してください。');
-      try {
-        await playerRef.current?.pause();
-      } catch {
-        // Keep the visible playback state tied to SDK events.
-      }
-      return false;
-    }
-    return startPlayback({ uris: [uri] });
-  }, [startPlayback]);
-
-  const playAlbumTrack = useCallback(async (albumUri: string, trackUri: string) => {
-    if (!spotifyAlbumUriPattern.test(albumUri) || !spotifyTrackUriPattern.test(trackUri)) {
-      setPlaybackMessage('アルバムまたは曲のSpotifyリンクを確認してください。');
-      try {
-        await playerRef.current?.pause();
-      } catch {
-        // Keep the visible playback state tied to SDK events.
-      }
-      return false;
-    }
-    return startPlayback({ context_uri: albumUri, offset: { uri: trackUri } });
-  }, [startPlayback]);
-
-  const runPlayerCommand = useCallback(async (
-    command: (player: SpotifyPlayer) => Promise<void>,
-    action: string,
-  ): Promise<boolean> => {
-    const player = playerRef.current;
-    if (!player) {
-      setPlaybackMessage('Spotifyプレーヤーが接続されていません。');
-      return false;
-    }
-    try {
-      await command(player);
-      setPlaybackMessage(null);
-      return true;
-    } catch {
-      setPlaybackMessage(`Spotifyで${action}できませんでした。プレーヤーの状態を確認してください。`);
-      return false;
-    }
-  }, []);
-
-  const togglePlay = useCallback(
-    () => runPlayerCommand((player) => player.togglePlay(), '再生状態を変更'),
-    [runPlayerCommand],
-  );
-  const pause = useCallback(
-    () => runPlayerCommand((player) => player.pause(), '一時停止'),
-    [runPlayerCommand],
-  );
-  const stop = useCallback(
-    () => runPlayerCommand(async (player) => {
-      await player.pause();
-      await player.seek(0);
-    }, '停止'),
-    [runPlayerCommand],
-  );
-  const previous = useCallback(
-    () => runPlayerCommand((player) => player.previousTrack(), '前の曲へ移動'),
-    [runPlayerCommand],
-  );
-  const next = useCallback(
-    () => runPlayerCommand((player) => player.nextTrack(), '次の曲へ移動'),
-    [runPlayerCommand],
-  );
-  const setVolume = useCallback(async (nextVolume: number) => {
-    const normalized = Math.min(1, Math.max(0, nextVolume));
-    volumeRef.current = normalized;
-    setVolumeState(normalized);
-    if (playerRef.current) {
-      await runPlayerCommand((player) => player.setVolume(normalized), '音量を変更');
-    }
-  }, [runPlayerCommand]);
-
-  const clearAlbumTracks = useCallback(() => {
-    albumRequestIdRef.current += 1;
-    setAlbumTracks([]);
-    setAlbumTracksStatus('idle');
-    setAlbumTracksMessage(null);
-  }, []);
-
-  return {
-    clientIdConfigured: !!clientId,
-    redirectUri,
-    authStatus,
-    authMessage,
-    sdkStatus,
-    sdkMessage,
-    deviceId,
-    playback,
-    volume,
-    playbackMessage,
-    albumTracks,
-    albumTracksStatus,
-    albumTracksMessage,
-    authFallbackUrl,
-    connect,
-    logout,
-    loadAlbumTracks,
-    clearAlbumTracks,
-    playTrack,
-    playAlbumTrack,
-    togglePlay,
-    pause,
-    stop,
-    previous,
-    next,
-    setVolume,
-  };
-}
